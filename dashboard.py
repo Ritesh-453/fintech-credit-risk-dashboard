@@ -61,14 +61,21 @@ st.markdown(
     #MainMenu, footer {{ visibility: hidden; }}
 
     .block-container {{
-        max-width: 1600px;
-        padding: 0.55rem 1.6rem 0.2rem 1.6rem;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0.42rem 1.35rem 0.18rem 1.35rem;
+        margin: 0 auto;
     }}
     h1, h2, h3 {{ color: {INK}; letter-spacing: -0.02em; }}
-    h1 {{ font-size: 1.7rem; font-weight: 700; margin: 0.02rem 0 0.05rem 0; }}
+    .block-container h1 {{
+        font-size: clamp(2.05rem, 2.45vw, 2.65rem) !important;
+        line-height: 1.06 !important;
+        font-weight: 750 !important;
+        margin: 0.02rem 0 0.08rem 0 !important;
+    }}
     h2 {{ font-size: 1.2rem; font-weight: 650; }}
-    p, li, label {{ line-height: 1.4; }}
-    [data-testid="stVerticalBlock"] {{ gap: 0.38rem; }}
+    p, li, label {{ line-height: 1.35; }}
+    [data-testid="stVerticalBlock"] {{ gap: 0.30rem; }}
 
     [data-testid="stMetric"] {{
         background: {SURFACE};
@@ -250,16 +257,17 @@ st.markdown(
     [data-testid="stPlotlyChart"] {{ margin-bottom: -0.9rem; }}
 
     .page-kicker {{
-        color: {NAVY}; font-size: 0.7rem; font-weight: 700;
-        letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.12rem;
+        color: {NAVY}; font-size: 0.72rem; font-weight: 750;
+        letter-spacing: 0.085em; text-transform: uppercase; margin-bottom: 0.16rem;
+        line-height: 1.25;
     }}
     .page-description {{
-        color: {MUTED}; font-size: 0.9rem; max-width: 900px;
-        margin: 0.05rem 0 0.5rem 0;
+        color: {MUTED}; font-size: 0.94rem; line-height: 1.35;
+        max-width: 900px; margin: 0.08rem 0 0.22rem 0;
     }}
     .section-intro {{
-        color: {MUTED}; margin-top: -0.25rem; margin-bottom: 0.25rem;
-        font-size: 0.84rem;
+        color: {MUTED}; margin-top: -0.22rem; margin-bottom: 0.3rem;
+        font-size: 0.86rem; line-height: 1.35;
     }}
     .small-note {{ color: {MUTED}; font-size: 0.76rem; }}
 
@@ -384,7 +392,7 @@ def ordered_values(series: pd.Series) -> list[str]:
     return sorted(values)
 
 
-def style_chart(fig, height: int = 225):
+def style_chart(fig, height: int = 380):
     fig.update_layout(
         template="plotly_white",
         height=height,
@@ -392,7 +400,7 @@ def style_chart(fig, height: int = 225):
         plot_bgcolor=SURFACE,
         font={"family": "Arial, sans-serif", "size": 12, "color": INK},
         title={"font": {"size": 15, "color": INK}, "x": 0.02, "xanchor": "left"},
-        margin={"l": 18, "r": 18, "t": 58, "b": 28},
+        margin={"l": 34, "r": 22, "t": 52, "b": 38},
         hoverlabel={"bgcolor": SURFACE, "font": {"color": INK}},
     )
     fig.update_xaxes(
@@ -571,7 +579,7 @@ with tab_overview:
                 fig.update_traces(marker_line_width=0)
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig), "overview_grade_default")
+                display_chart(style_chart(fig, 390), "overview_grade_default")
 
     with c2:
         if "issue_d" not in filtered.columns:
@@ -596,7 +604,7 @@ with tab_overview:
                     color_discrete_sequence=[BLUE],
                 )
                 fig.update_traces(line={"width": 2.5}, mode="lines+markers", marker={"size": 5})
-                display_chart(style_chart(fig), "overview_origination_trend")
+                display_chart(style_chart(fig, 390), "overview_origination_trend")
 
 
 with tab_risk:
@@ -633,7 +641,7 @@ with tab_risk:
                     color_continuous_scale=["#F2F6F9", "#A9C2D5", NAVY],
                 )
                 fig.update_layout(coloraxis_colorbar={"ticksuffix": "%"})
-                display_chart(style_chart(fig, 225), "risk_grade_dti_heatmap")
+                display_chart(style_chart(fig, 355), "risk_grade_dti_heatmap")
 
     with c2:
         if "grade" not in filtered.columns:
@@ -664,7 +672,7 @@ with tab_risk:
                 fig.update_traces(marker_line_width=0)
                 fig.update_yaxes(title="Average interest rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig), "risk_interest_by_grade")
+                display_chart(style_chart(fig, 355), "risk_interest_by_grade")
 
     st.caption(
         "The heatmap shows group averages. Small groups can be less stable, so read the figures together with their loan counts."
@@ -700,7 +708,7 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig, 195), "affordability_dti")
+                display_chart(style_chart(fig, 285), "affordability_dti")
 
     with c2:
         if "income_bucket" not in filtered.columns:
@@ -726,7 +734,7 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig, 195), "affordability_income")
+                display_chart(style_chart(fig, 285), "affordability_income")
 
     if "dti" in filtered.columns:
         high_dti = filtered.loc[filtered["dti"] > 30, "is_default"].dropna()
@@ -775,7 +783,7 @@ with tab_geography:
                 fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
                 fig.update_yaxes(title="")
                 set_bar_baseline(fig, "x")
-                display_chart(style_chart(fig, 225), "geography_state_default")
+                display_chart(style_chart(fig, 355), "geography_state_default")
 
     with c2:
         if "purpose" not in filtered.columns:
@@ -801,7 +809,7 @@ with tab_geography:
                 fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
                 fig.update_yaxes(title="")
                 set_bar_baseline(fig, "x")
-                display_chart(style_chart(fig, 225), "geography_purpose_default")
+                display_chart(style_chart(fig, 355), "geography_purpose_default")
 
     st.caption(
         f"Only groups with at least {min_group_size} loans are shown, to reduce the influence of very small samples."
