@@ -62,13 +62,13 @@ st.markdown(
 
     .block-container {{
         max-width: 1600px;
-        padding: 0.75rem 2rem 0.35rem 2rem;
+        padding: 0.55rem 1.6rem 0.2rem 1.6rem;
     }}
     h1, h2, h3 {{ color: {INK}; letter-spacing: -0.02em; }}
-    h1 {{ font-size: 1.85rem; font-weight: 700; margin: 0.05rem 0 0.1rem 0; }}
+    h1 {{ font-size: 1.7rem; font-weight: 700; margin: 0.02rem 0 0.05rem 0; }}
     h2 {{ font-size: 1.2rem; font-weight: 650; }}
     p, li, label {{ line-height: 1.4; }}
-    [data-testid="stVerticalBlock"] {{ gap: 0.55rem; }}
+    [data-testid="stVerticalBlock"] {{ gap: 0.38rem; }}
 
     [data-testid="stMetric"] {{
         background: {SURFACE};
@@ -131,12 +131,20 @@ st.markdown(
         border: 1px solid {BORDER};
         border-radius: 9px;
     }}
-    [data-testid="stPopoverBody"] label {{ color: {INK} !important; font-weight: 600; }}
-    [data-testid="stPopoverBody"] [data-baseweb="select"] > div {{
+    /* Filter controls: keep every field and selected tag in the white/blue palette. */
+    [data-testid="stPopoverBody"] label {{ color: {INK} !important; font-weight: 600 !important; }}
+    [data-testid="stPopoverBody"] [data-baseweb="select"] > div,
+    [data-testid="stPopoverBody"] [data-baseweb="select"] > div > div {{
         background: {SURFACE} !important;
         border-color: {BORDER} !important;
         color: {INK} !important;
         min-height: 2.35rem;
+        box-shadow: none !important;
+    }}
+    [data-testid="stPopoverBody"] [data-baseweb="select"] input,
+    [data-testid="stPopoverBody"] [data-baseweb="select"] [role="combobox"] {{
+        color: {INK} !important;
+        -webkit-text-fill-color: {INK} !important;
     }}
     [data-testid="stPopoverBody"] [data-baseweb="tag"] {{
         background: {PALE_BLUE} !important;
@@ -144,29 +152,101 @@ st.markdown(
         color: {NAVY} !important;
         border-radius: 5px !important;
     }}
+    [data-testid="stPopoverBody"] [data-baseweb="tag"] * {{
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+    }}
     [data-testid="stPopoverBody"] [data-baseweb="tag"] svg {{ fill: {NAVY} !important; }}
 
-    [data-baseweb="tab-list"] {{
+    /* Reset button: explicit high-contrast treatment inside the filter popup. */
+    [data-testid="stPopoverBody"] .stButton button,
+    [data-testid="stPopoverBody"] button[kind="secondary"],
+    [data-testid="stPopoverBody"] button[data-testid*="BaseButton"] {{
+        width: 100% !important;
+        min-height: 2.5rem !important;
+        background: {PALE_BLUE} !important;
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+        border: 1px solid #B8CCDC !important;
+        border-radius: 7px !important;
+        opacity: 1 !important;
+        box-shadow: none !important;
+    }}
+    [data-testid="stPopoverBody"] .stButton button *,
+    [data-testid="stPopoverBody"] button[kind="secondary"] *,
+    [data-testid="stPopoverBody"] button[data-testid*="BaseButton"] * {{
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+        opacity: 1 !important;
+    }}
+    [data-testid="stPopoverBody"] .stButton button:hover {{
+        background: #DCEAF4 !important;
+        border-color: {BLUE} !important;
+    }}
+
+    /* Make all tab labels readable; inactive labels must never inherit white text. */
+    [data-testid="stTabs"] [role="tablist"] {{
         gap: 0.35rem;
         border-bottom: 1px solid {BORDER};
     }}
-    [data-baseweb="tab"] {{
-        color: {MUTED};
-        font-size: 0.9rem;
-        font-weight: 600;
-        padding: 0.55rem 0.9rem;
+    [data-testid="stTabs"] [role="tab"],
+    [data-testid="stTabs"] [data-baseweb="tab"] {{
+        color: {INK} !important;
+        -webkit-text-fill-color: {INK} !important;
+        font-size: 0.9rem !important;
+        font-weight: 600 !important;
+        padding: 0.55rem 0.9rem !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        filter: none !important;
+    }}
+    [data-testid="stTabs"] [role="tab"] *,
+    [data-testid="stTabs"] [data-baseweb="tab"] * {{
+        color: {INK} !important;
+        -webkit-text-fill-color: {INK} !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+    }}
+    [data-testid="stTabs"] [role="tab"][aria-selected="true"],
+    [data-testid="stTabs"] [data-baseweb="tab"][aria-selected="true"] {{
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+        border-bottom-color: {BLUE} !important;
+    }}
+    [data-testid="stTabs"] [role="tab"][aria-selected="true"] *,
+    [data-testid="stTabs"] [data-baseweb="tab"][aria-selected="true"] * {{
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+    }}
+    /* Fallback selectors for Streamlit versions whose tab/popover wrappers differ. */
+    button[role="tab"], button[data-baseweb="tab"],
+    button[role="tab"] *, button[data-baseweb="tab"] * {{
+        color: {INK} !important;
+        -webkit-text-fill-color: {INK} !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+    }}
+    button[role="tab"][aria-selected="true"],
+    button[data-baseweb="tab"][aria-selected="true"],
+    button[role="tab"][aria-selected="true"] *,
+    button[data-baseweb="tab"][aria-selected="true"] * {{
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+    }}
+    /* Explicitly style the secondary Reset filters button even if the popover
+       content is rendered in a portal outside the popover wrapper. */
+    button[kind="secondary"], button[data-testid="stBaseButton-secondary"] {{
+        background: {PALE_BLUE} !important;
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+        border: 1px solid #B8CCDC !important;
         opacity: 1 !important;
     }}
-    /* Streamlit can apply a very pale theme colour to the tab label itself.
-       Target the button text as well so inactive tabs remain readable. */
-    .stTabs button[data-baseweb="tab"]:not([aria-selected="true"]),
-    .stTabs button[data-baseweb="tab"]:not([aria-selected="true"]) p,
-    .stTabs button[data-baseweb="tab"]:not([aria-selected="true"]) span {{
-        color: {MUTED} !important;
-        -webkit-text-fill-color: {MUTED} !important;
+    button[kind="secondary"] *, button[data-testid="stBaseButton-secondary"] * {{
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
         opacity: 1 !important;
     }}
-    [aria-selected="true"][data-baseweb="tab"] {{ color: {NAVY} !important; }}
     [data-testid="stPlotlyChart"] {{ margin-bottom: -0.9rem; }}
 
     .page-kicker {{
@@ -304,7 +384,7 @@ def ordered_values(series: pd.Series) -> list[str]:
     return sorted(values)
 
 
-def style_chart(fig, height: int = 275):
+def style_chart(fig, height: int = 225):
     fig.update_layout(
         template="plotly_white",
         height=height,
@@ -420,7 +500,7 @@ with header_filter:
             st.multiselect("Loan term", options=term_options, key="filter_terms")
         if purpose_options:
             st.multiselect("Loan purpose", options=purpose_options, key="filter_purposes")
-        st.button("Reset filters", on_click=reset_filters, use_container_width=True)
+        st.button("Reset filters", on_click=reset_filters, use_container_width=True, type="secondary", key="reset_filters_button")
 
 selected_grades = st.session_state["filter_grades"]
 selected_terms = st.session_state["filter_terms"]
@@ -553,7 +633,7 @@ with tab_risk:
                     color_continuous_scale=["#F2F6F9", "#A9C2D5", NAVY],
                 )
                 fig.update_layout(coloraxis_colorbar={"ticksuffix": "%"})
-                display_chart(style_chart(fig, 285), "risk_grade_dti_heatmap")
+                display_chart(style_chart(fig, 225), "risk_grade_dti_heatmap")
 
     with c2:
         if "grade" not in filtered.columns:
@@ -620,7 +700,7 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig, 235), "affordability_dti")
+                display_chart(style_chart(fig, 195), "affordability_dti")
 
     with c2:
         if "income_bucket" not in filtered.columns:
@@ -646,7 +726,7 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig, 235), "affordability_income")
+                display_chart(style_chart(fig, 195), "affordability_income")
 
     if "dti" in filtered.columns:
         high_dti = filtered.loc[filtered["dti"] > 30, "is_default"].dropna()
@@ -695,7 +775,7 @@ with tab_geography:
                 fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
                 fig.update_yaxes(title="")
                 set_bar_baseline(fig, "x")
-                display_chart(style_chart(fig, 285), "geography_state_default")
+                display_chart(style_chart(fig, 225), "geography_state_default")
 
     with c2:
         if "purpose" not in filtered.columns:
@@ -721,7 +801,7 @@ with tab_geography:
                 fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
                 fig.update_yaxes(title="")
                 set_bar_baseline(fig, "x")
-                display_chart(style_chart(fig, 285), "geography_purpose_default")
+                display_chart(style_chart(fig, 225), "geography_purpose_default")
 
     st.caption(
         f"Only groups with at least {min_group_size} loans are shown, to reduce the influence of very small samples."
