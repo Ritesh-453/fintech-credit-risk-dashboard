@@ -47,7 +47,15 @@ st.markdown(
         background: {PAGE} !important;
         color: {INK};
     }}
-    [data-testid="stHeader"] {{ background: {PAGE}; }}
+    /* Hide Streamlit Cloud's own header controls (Share, GitHub, star, edit).
+       These are platform controls, not dashboard content. */
+    [data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    .stAppToolbar,
+    [data-testid="stDecoration"] {{
+        display: none !important;
+        height: 0 !important;
+    }}
     [data-testid="stSidebar"] {{ display: none !important; }}
     [data-testid="stSidebarCollapsedControl"] {{ display: none !important; }}
     #MainMenu, footer {{ visibility: hidden; }}
@@ -79,13 +87,15 @@ st.markdown(
         font-weight: 600;
         border: 1px solid {BORDER};
     }}
-    [data-testid="stPopover"] button {{
-        display: inline-flex !important;
+    [data-testid="stPopover"] button,
+    [data-testid="stPopoverButton"] {{
+        display: flex !important;
         align-items: center !important;
         justify-content: center !important;
         width: 100% !important;
-        min-width: 112px !important;
-        min-height: 2.65rem !important;
+        min-width: 128px !important;
+        min-height: 2.8rem !important;
+        height: 2.8rem !important;
         padding: 0.55rem 1rem !important;
         background: {SURFACE} !important;
         color: {NAVY} !important;
@@ -93,22 +103,29 @@ st.markdown(
         border: 1px solid {BLUE} !important;
         border-radius: 7px !important;
         font-size: 0.95rem !important;
+        line-height: 1.2 !important;
         font-weight: 650 !important;
         opacity: 1 !important;
+        visibility: visible !important;
         box-shadow: none !important;
     }}
-    [data-testid="stPopover"] button:hover {{
+    [data-testid="stPopover"] button:hover,
+    [data-testid="stPopoverButton"]:hover {{
         background: {PALE_BLUE} !important;
         border-color: {NAVY} !important;
         color: {NAVY} !important;
         -webkit-text-fill-color: {NAVY} !important;
     }}
-    [data-testid="stPopover"] button span,
-    [data-testid="stPopover"] button div {{
+    [data-testid="stPopover"] button *,
+    [data-testid="stPopoverButton"] * {{
         color: {NAVY} !important;
         -webkit-text-fill-color: {NAVY} !important;
         opacity: 1 !important;
+        visibility: visible !important;
+        font-size: 0.95rem !important;
+        line-height: 1.2 !important;
     }}
+    [data-testid="stPopover"] button p {{ margin: 0 !important; }}
     [data-testid="stPopoverBody"] {{
         background: {SURFACE};
         border: 1px solid {BORDER};
@@ -369,7 +386,9 @@ def reset_filters() -> None:
     st.session_state["filter_purposes"] = purpose_options
 
 
-header_text, header_filter = st.columns([7.2, 1.25], gap="medium")
+header_text, header_filter = st.columns(
+    [7.2, 1.25], gap="medium", vertical_alignment="top"
+)
 with header_text:
     st.markdown('<div class="page-kicker">Capital One vs. Wonga · Credit risk case study</div>', unsafe_allow_html=True)
     st.title("Credit Risk Portfolio Analysis")
@@ -378,7 +397,6 @@ with header_text:
         unsafe_allow_html=True,
     )
 with header_filter:
-    st.markdown("<div style='height:1.15rem'></div>", unsafe_allow_html=True)
     with st.popover("Filters", use_container_width=True):
         st.caption("Select the loan records to include in the analysis.")
         if grade_options:
