@@ -276,6 +276,13 @@ st.markdown(
         color: {MUTED}; margin-top: -0.22rem; margin-bottom: 0.3rem;
         font-size: 0.86rem; line-height: 1.35;
     }}
+    .highlight-strip {{
+        display: flex; align-items: center; flex-wrap: wrap; gap: 0.9rem;
+        background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 9px;
+        padding: 0.45rem 0.9rem;
+    }}
+    .highlight-label {{ color: {MUTED}; font-size: 0.82rem; }}
+    .highlight-value {{ color: {INK}; font-size: 1.2rem; font-weight: 700; }}
     .small-note {{ color: {MUTED}; font-size: 0.76rem; }}
 
     @media (max-width: 900px) {{
@@ -715,7 +722,7 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig, 335), "affordability_dti")
+                display_chart(style_chart(fig, 330), "affordability_dti")
 
     with c2:
         if "income_bucket" not in filtered.columns:
@@ -741,45 +748,30 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig, 335), "affordability_income")
+                display_chart(style_chart(fig, 330), "affordability_income")
 
     if "dti" in filtered.columns:
         high_dti = filtered.loc[filtered["dti"] > 30, "is_default"].dropna()
         high_dti_rate = high_dti.mean() if not high_dti.empty else np.nan
-        metric_col, text_col = st.columns([1, 3])
-        with metric_col:
-            st.metric("Default rate · DTI above 30", percentage(high_dti_rate))
-        with text_col:
-            st.markdown(
-                "<div class='small-note' style='padding-top:0.65rem;'>"
-                "This is a descriptive rate for the selected records with DTI above 30. "
-                "It should not be interpreted as proof that DTI alone caused the defaults.</div>",
-                unsafe_allow_html=True,
-            )
+        st.markdown(
+            "<div class='highlight-strip'>"
+            "<span class='highlight-label'>Default rate · DTI above 30</span>"
+            f"<span class='highlight-value'>{percentage(high_dti_rate)}</span>"
+            "<span class='small-note'>Descriptive rate for the selected records. "
+            "It is not proof that DTI alone caused the defaults.</span></div>",
+            unsafe_allow_html=True,
+        )
 
 with tab_geography:
     st.markdown("### Geography and loan purpose")
     st.markdown(
-        '<div style="color:#64748B; font-size:0.86rem; line-height:1.4; '
-        'margin:0.10rem 0 1.05rem 0; padding:0;">'
-        'Observed default rates by borrower state and loan purpose.'
-        '</div>',
+        '<div class="section-intro">Observed default rates by borrower state and loan purpose.</div>',
         unsafe_allow_html=True,
     )
-    c1, c2 = st.columns(2, gap="large")
+    c1, c2 = st.columns(2)
     min_group_size = 50
 
-    # Keep titles on one clear line, with deliberate space before each chart.
-    chart_heading_style = (
-        "font-size:0.94rem; font-weight:700; color:#1F2937; "
-        "line-height:1.35; margin:0 0 0.55rem 0; padding-top:0.08rem;"
-    )
-
     with c1:
-        st.markdown(
-            f'<div style="{chart_heading_style}">Default rate by state · Top 10</div>',
-            unsafe_allow_html=True,
-        )
         if "addr_state" not in filtered.columns:
             st.info("The `addr_state` column is not available in this CSV.")
         else:
@@ -799,6 +791,7 @@ with tab_geography:
                         x="default_rate",
                         y="addr_state",
                         orientation="h",
+                        title="Default rate by state · Top 10",
                         labels={"addr_state": "State", "default_rate": "Default rate (%)"},
                         hover_data={"loans": True, "default_rate": ":.2f"},
                         color_discrete_sequence=[BLUE],
@@ -816,9 +809,9 @@ with tab_geography:
                         categoryorder="total ascending",
                     )
                     set_bar_baseline(fig, "x")
-                    fig = style_chart(fig, 280)
+                    fig = style_chart(fig, 355)
                     fig.update_layout(
-                        margin={"l": 42, "r": 14, "t": 10, "b": 42},
+                        margin={"l": 42, "r": 14, "t": 52, "b": 38},
                         bargap=0.30,
                     )
                     display_chart(fig, "geography_state_default")
@@ -826,10 +819,6 @@ with tab_geography:
                 st.error(f"The state chart could not be rendered: {exc}")
 
     with c2:
-        st.markdown(
-            f'<div style="{chart_heading_style}">Default rate by loan purpose</div>',
-            unsafe_allow_html=True,
-        )
         if "purpose" not in filtered.columns:
             st.info("The `purpose` column is not available in this CSV.")
         else:
@@ -852,6 +841,7 @@ with tab_geography:
                         x="default_rate",
                         y="purpose_label",
                         orientation="h",
+                        title="Default rate by loan purpose",
                         labels={"purpose_label": "Loan purpose", "default_rate": "Default rate (%)"},
                         hover_data={"purpose": True, "loans": True, "default_rate": ":.2f"},
                         color_discrete_sequence=[NAVY],
@@ -869,9 +859,9 @@ with tab_geography:
                         categoryorder="total ascending",
                     )
                     set_bar_baseline(fig, "x")
-                    fig = style_chart(fig, 280)
+                    fig = style_chart(fig, 355)
                     fig.update_layout(
-                        margin={"l": 138, "r": 14, "t": 10, "b": 42},
+                        margin={"l": 138, "r": 14, "t": 52, "b": 38},
                         bargap=0.30,
                     )
                     display_chart(fig, "geography_purpose_default")
