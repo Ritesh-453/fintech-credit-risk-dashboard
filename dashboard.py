@@ -155,6 +155,16 @@ st.markdown(
         font-size: 0.9rem;
         font-weight: 600;
         padding: 0.55rem 0.9rem;
+        opacity: 1 !important;
+    }}
+    /* Streamlit can apply a very pale theme colour to the tab label itself.
+       Target the button text as well so inactive tabs remain readable. */
+    .stTabs button[data-baseweb="tab"]:not([aria-selected="true"]),
+    .stTabs button[data-baseweb="tab"]:not([aria-selected="true"]) p,
+    .stTabs button[data-baseweb="tab"]:not([aria-selected="true"]) span {{
+        color: {MUTED} !important;
+        -webkit-text-fill-color: {MUTED} !important;
+        opacity: 1 !important;
     }}
     [aria-selected="true"][data-baseweb="tab"] {{ color: {NAVY} !important; }}
     [data-testid="stPlotlyChart"] {{ margin-bottom: -0.9rem; }}
@@ -610,7 +620,7 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig), "affordability_dti")
+                display_chart(style_chart(fig, 235), "affordability_dti")
 
     with c2:
         if "income_bucket" not in filtered.columns:
@@ -636,7 +646,7 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig), "affordability_income")
+                display_chart(style_chart(fig, 235), "affordability_income")
 
     if "dti" in filtered.columns:
         high_dti = filtered.loc[filtered["dti"] > 30, "is_default"].dropna()
@@ -717,6 +727,3 @@ with tab_geography:
         f"Only groups with at least {min_group_size} loans are shown, to reduce the influence of very small samples."
     )
 
-
-# A short note remains visible without adding another full-width section below the charts.
-st.caption("Rates are descriptive averages of the selected LendingClub records; they do not establish causation or represent Capital One or Wonga portfolio results.")
