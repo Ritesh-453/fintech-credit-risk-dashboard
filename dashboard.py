@@ -760,16 +760,26 @@ with tab_affordability:
 with tab_geography:
     st.markdown("### Geography and loan purpose")
     st.markdown(
-        '<div class="section-intro">Observed default rates by borrower state and loan purpose.</div>',
+        '<div style="color:#64748B; font-size:0.86rem; line-height:1.4; '
+        'margin:0.10rem 0 1.05rem 0; padding:0;">'
+        'Observed default rates by borrower state and loan purpose.'
+        '</div>',
         unsafe_allow_html=True,
     )
     c1, c2 = st.columns(2, gap="large")
     min_group_size = 50
 
-    # Keep the two comparisons balanced. Short chart headers and a slightly
-    # shorter plot area prevent titles, category labels and bars from crowding.
+    # Keep titles on one clear line, with deliberate space before each chart.
+    chart_heading_style = (
+        "font-size:0.94rem; font-weight:700; color:#1F2937; "
+        "line-height:1.35; margin:0 0 0.55rem 0; padding-top:0.08rem;"
+    )
+
     with c1:
-        st.markdown("**Default rate by state · Top 10**")
+        st.markdown(
+            f'<div style="{chart_heading_style}">Default rate by state · Top 10</div>',
+            unsafe_allow_html=True,
+        )
         if "addr_state" not in filtered.columns:
             st.info("The `addr_state` column is not available in this CSV.")
         else:
@@ -793,7 +803,12 @@ with tab_geography:
                         hover_data={"loans": True, "default_rate": ":.2f"},
                         color_discrete_sequence=[BLUE],
                     )
-                    fig.update_xaxes(title="Default rate (%)", ticksuffix="%", automargin=True)
+                    fig.update_xaxes(
+                        title="Default rate (%)",
+                        ticksuffix="%",
+                        automargin=True,
+                        tickfont={"size": 10},
+                    )
                     fig.update_yaxes(
                         title="",
                         automargin=True,
@@ -801,14 +816,20 @@ with tab_geography:
                         categoryorder="total ascending",
                     )
                     set_bar_baseline(fig, "x")
-                    fig = style_chart(fig, 310)
-                    fig.update_layout(margin={"l": 48, "r": 18, "t": 18, "b": 48})
+                    fig = style_chart(fig, 280)
+                    fig.update_layout(
+                        margin={"l": 42, "r": 14, "t": 10, "b": 42},
+                        bargap=0.30,
+                    )
                     display_chart(fig, "geography_state_default")
             except Exception as exc:
                 st.error(f"The state chart could not be rendered: {exc}")
 
     with c2:
-        st.markdown("**Default rate by loan purpose**")
+        st.markdown(
+            f'<div style="{chart_heading_style}">Default rate by loan purpose</div>',
+            unsafe_allow_html=True,
+        )
         if "purpose" not in filtered.columns:
             st.info("The `purpose` column is not available in this CSV.")
         else:
@@ -823,7 +844,6 @@ with tab_geography:
                     )
                 else:
                     purpose_data = purpose_data.nlargest(10, "default_rate").sort_values("default_rate")
-                    # Improve readability without changing the underlying categories.
                     purpose_data["purpose_label"] = (
                         purpose_data["purpose"].astype(str).str.replace("_", " ", regex=False).str.title()
                     )
@@ -836,7 +856,12 @@ with tab_geography:
                         hover_data={"purpose": True, "loans": True, "default_rate": ":.2f"},
                         color_discrete_sequence=[NAVY],
                     )
-                    fig.update_xaxes(title="Default rate (%)", ticksuffix="%", automargin=True)
+                    fig.update_xaxes(
+                        title="Default rate (%)",
+                        ticksuffix="%",
+                        automargin=True,
+                        tickfont={"size": 10},
+                    )
                     fig.update_yaxes(
                         title="",
                         automargin=True,
@@ -844,8 +869,11 @@ with tab_geography:
                         categoryorder="total ascending",
                     )
                     set_bar_baseline(fig, "x")
-                    fig = style_chart(fig, 310)
-                    fig.update_layout(margin={"l": 145, "r": 18, "t": 18, "b": 48})
+                    fig = style_chart(fig, 280)
+                    fig.update_layout(
+                        margin={"l": 138, "r": 14, "t": 10, "b": 42},
+                        bargap=0.30,
+                    )
                     display_chart(fig, "geography_purpose_default")
             except Exception as exc:
                 st.error(f"The loan-purpose chart could not be rendered: {exc}")
