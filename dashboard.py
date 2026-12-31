@@ -715,8 +715,125 @@ with tab_affordability:
                 )
                 fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
                 set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig, 285), "affordability_dti")
+                display_chart(style_chart(fig, 335), "affordability_dti")
 
     with c2:
         if "income_bucket" not in filtered.columns:
             st.info("The `annual_inc` column is not available in this CSV.")
+        else:
+            income_data = grouped_default_rate(
+                filtered.dropna(subset=["income_bucket"]), "income_bucket"
+            )
+            if chart_or_message(income_data, "No annual-income values are available in the current selection."):
+                income_order = ["$30k or less", "$30k–$60k", "$60k–$100k", "Above $100k"]
+                income_data["income_bucket"] = pd.Categorical(
+                    income_data["income_bucket"], categories=income_order, ordered=True
+                )
+                income_data = income_data.sort_values("income_bucket")
+                fig = px.bar(
+                    income_data,
+                    x="income_bucket",
+                    y="default_rate",
+                    title="Observed default rate by annual income",
+                    labels={"income_bucket": "Annual income", "default_rate": "Default rate (%)"},
+                    hover_data={"loans": True, "default_rate": ":.2f"},
+                    color_discrete_sequence=[NAVY],
+                )
+                fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
+                set_bar_baseline(fig, "y")
+                display_chart(style_chart(fig, 335), "affordability_income")
+
+    if "dti" in filtered.columns:
+        high_dti = filtered.loc[filtered["dti"] > 30, "is_default"].dropna()
+        high_dti_rate = high_dti.mean() if not high_dti.empty else np.nan
+        metric_col, text_col = st.columns([1, 3])
+        with metric_col:
+            st.metric("Default rate · DTI above 30", percentage(high_dti_rate))
+        with text_col:
+            st.markdown(
+                "<div class='small-note' style='padding-top:0.65rem;'>"
+                "This is a descriptive rate for the selected records with DTI above 30. "
+                "It should not be interpreted as proof that DTI alone caused the defaults.</div>",
+                unsafe_allow_html=True,
+            )
+
+with tab_geography:
+    st.markdown("### Geography and loan purpose")
+    st.markdown(
+        '<div class="section-intro">Compare observed default rates across borrower locations and stated loan purposes.</div>',
+        unsafe_allow_html=True,
+    )
+    c1, c2 = st.columns(2, gap="large")
+    min_group_size = 50
+
+    # Keep each geography chart independent. If one field or chart has a data
+    # issue, the other chart and the section heading remain visible.
+    with c1:
+        st.markdown("**State-level default rates**")
+        if "addr_state" not in filtered.columns:
+            st.info("The `addr_state` column is not available in this CSV.")
+        else:
+            try:
+                state_source = filtered[["addr_state", "is_default"]].copy()
+                state_source["addr_state"] = state_source["addr_state"].astype("string").str.strip()
+                state_data = grouped_default_rate(state_source, "addr_state")
+                state_data = state_data[state_data["loans"] >= min_group_size]
+                if state_data.empty:
+                    st.info(
+                        f"No states have at least {min_group_size} valid loan records in the current selection."
+                    )
+                else:
+                    state_data = state_data.nlargest(10, "default_rate").sort_values("default_rate")
+                    fig = px.bar(
+                        state_data,
+                        x="default_rate",
+                        y="addr_state",
+                        orientation="h",
+                        title="10 states with the highest observed default rates",
+                        labels={"addr_state": "State", "default_rate": "Default rate (%)"},
+                        hover_data={"loans": True, "default_rate": ":.2f"},
+                        color_discrete_sequence=[BLUE],
+                    )
+                    fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
+                    fig.update_yaxes(title="", automargin=True)
+                    set_bar_baseline(fig, "x")
+                    display_chart(style_chart(fig, 355), "geography_state_default")
+            except Exception as exc:
+                st.error("The state chart could not be rendered. Check the Streamlit app logs for details.")
+
+    with c2:
+        st.markdown("**Loan-purpose default rates**")
+        if "purpose" not in filtered.columns:
+            st.info("The `purpose` column is not available in this CSV.")
+        else:
+            try:
+                purpose_source = filtered[["purpose", "is_default"]].copy()
+                purpose_source["purpose"] = purpose_source["purpose"].astype("string").str.strip()
+                purpose_data = grouped_default_rate(purpose_source, "purpose")
+                purpose_data = purpose_data[purpose_data["loans"] >= min_group_size]
+                if purpose_data.empty:
+                    st.info(
+                        f"No loan purposes have at least {min_group_size} valid loan records in the current selection."
+                    )
+                else:
+                    purpose_data = purpose_data.nlargest(10, "default_rate").sort_values("default_rate")
+                    fig = px.bar(
+                        purpose_data,
+                        x="default_rate",
+                        y="purpose",
+                        orientation="h",
+                        title="Observed default rate by loan purpose",
+                        labels={"purpose": "Loan purpose", "default_rate": "Default rate (%)"},
+                        hover_data={"loans": True, "default_rate": ":.2f"},
+                        color_discrete_sequence=[NAVY],
+                    )
+                    fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
+                    fig.update_yaxes(title="", automargin=True)
+                    set_bar_baseline(fig, "x")
+                    display_chart(style_chart(fig, 355), "geography_purpose_default")
+            except Exception as exc:
+                st.error("The loan-purpose chart could not be rendered. Check the Streamlit app logs for details.")
+
+    st.caption(
+        f"Only groups with at least {min_group_size} loans are shown, to reduce the influence of very small samples."
+    )
