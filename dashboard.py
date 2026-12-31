@@ -306,11 +306,12 @@ NUMERIC_COLUMNS = ["is_default", "loan_amnt", "int_rate", "dti", "annual_inc"]
 GRADE_ORDER = ["A", "B", "C", "D", "E", "F", "G"]
 
 
-@st.cache_data(show_spinner="Loading loan records...")
+@st.cache_resource(max_entries=1, show_spinner="Loading loan records...")
 def load_data(file_path: str, modified_time: float) -> pd.DataFrame:
     """Load and prepare the CSV. modified_time keeps the cache current."""
     del modified_time  # Included in the cache key so edits to the CSV refresh it.
-    data = pd.read_csv(file_path, low_memory=False)
+    used = {*NUMERIC_COLUMNS, "issue_d", "grade", "term", "purpose", "addr_state"}
+    data = pd.read_csv(file_path, usecols=lambda name: name in used, low_memory=False)
 
     for column in NUMERIC_COLUMNS:
         if column in data.columns:
@@ -323,6 +324,7 @@ def load_data(file_path: str, modified_time: float) -> pd.DataFrame:
         if column in data.columns:
             data[column] = data[column].astype("string").str.strip()
             data[column] = data[column].replace({"": pd.NA, "nan": pd.NA, "None": pd.NA})
+            data[column] = data[column].astype("category")
 
     # A default indicator should be binary. Drop unrecognised values rather
     # than silently treating them as paid or defaulted.
@@ -448,7 +450,7 @@ def set_bar_baseline(fig, axis: str = "y"):
 def display_chart(fig, key: str) -> None:
     st.plotly_chart(
         fig,
-        use_container_width=True,
+        width="stretch",
         config={"displayModeBar": False, "responsive": True},
         key=key,
     )
@@ -509,7 +511,7 @@ with header_text:
         unsafe_allow_html=True,
     )
 with header_filter:
-    with st.popover("Filters", use_container_width=True):
+    with st.popover("Filters", width="stretch"):
         st.caption("Select the loan records to include in the analysis.")
         if grade_options:
             st.multiselect(
@@ -522,13 +524,13 @@ with header_filter:
             st.multiselect("Loan term", options=term_options, key="filter_terms")
         if purpose_options:
             st.multiselect("Loan purpose", options=purpose_options, key="filter_purposes")
-        st.button("Reset filters", on_click=reset_filters, use_container_width=True, type="secondary", key="reset_filters_button")
+        st.button("Reset filters", on_click=reset_filters, width="stretch", type="secondary", key="reset_filters_button")
 
 selected_grades = st.session_state["filter_grades"]
 selected_terms = st.session_state["filter_terms"]
 selected_purposes = st.session_state["filter_purposes"]
 
-filtered = df.copy()
+filtered = df  # Never edited in place, so no copy is needed.
 if "grade" in filtered.columns:
     filtered = filtered[filtered["grade"].isin(selected_grades)]
 if "term" in filtered.columns:
