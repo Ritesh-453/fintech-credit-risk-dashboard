@@ -1,423 +1,704 @@
-import threading
-import requests
-import time
+"""Credit Risk Portfolio Analysis
 
-def keep_alive():
-    while True:
-        time.sleep(14 * 60)  # 14 minutes
-        try:
-            requests.get("https://fintech-credit-risk-dashboard.streamlit.app/")
-        except:
-            pass
+A Streamlit dashboard for exploring loan-level LendingClub data.
 
-thread = threading.Thread(target=keep_alive, daemon=True)
-thread.start()
+Expected input:
+    loans_export.csv in the same directory as this file.
 
-import streamlit as st
+The dashboard is descriptive: it highlights patterns in the supplied loan
+records and does not establish that any observed factor caused a default.
+"""
+
+from pathlib import Path
+import numpy as np
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
+import streamlit as st
 
-st.set_page_config(page_title="Credit Risk Intelligence | LendingClub Analysis", page_icon="◆", layout="wide")
 
-# ---------------------------------------------------------------------------
-# DESIGN SYSTEM
-# ---------------------------------------------------------------------------
-NAVY = "#06070C"
-PANEL = "#111220"
-SLATE = "#3B82F6"
-TEAL = "#22C79A"
-CORAL = "#F0A93C"
-PURPLE = "#6C5CE7"
-TEXT = "#F2F3F7"
-MUTED = "#84869C"
-BORDER = "#1E1F2E"
+# -----------------------------------------------------------------------------
+# Page and visual style
+# -----------------------------------------------------------------------------
 
-st.markdown(f"""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap');
-
-html, body, [class*="css"] {{
-    font-family: 'Inter', sans-serif;
-    background-color: {NAVY};
-    color: {TEXT};
-}}
-h1, h2, h3, .hero-title {{
-    font-family: 'Space Grotesk', sans-serif !important;
-}}
-[data-testid="stAppViewContainer"] {{ background-color: {NAVY}; }}
-[data-testid="stSidebar"] {{ background-color: {PANEL}; border-right: 1px solid {BORDER}; }}
-[data-testid="stHeader"] {{ background-color: transparent; }}
-#MainMenu {{ visibility: hidden; }}
-[data-testid="stToolbar"] {{ visibility: hidden; }}
-footer {{ visibility: hidden; }}
-
-.topbar-brand {{
-    color: {TEXT};
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 30px;
-    font-weight: 700;
-    padding-top: 4px;
-}}
-
-.block-container {{
-    padding-top: 0.5rem !important;
-    padding-left: 2.5rem !important;
-    padding-right: 2.5rem !important;
-    padding-bottom: 0.5rem !important;
-    max-width: 100% !important;
-}}
-
-.hero {{
-    padding: 26px 32px;
-    background: {PANEL};
-    border: 1px solid {BORDER};
-    border-radius: 16px;
-    margin-bottom: 24px;
-    position: relative;
-    overflow: hidden;
-}}
-.hero::before {{
-    content: "";
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, {PURPLE}, {SLATE}, {TEAL});
-}}
-.hero-eyebrow {{
-    color: {PURPLE};
-    font-size: 12px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    font-weight: 600;
-    margin-bottom: 8px;
-}}
-.hero-title {{
-    font-size: 30px;
-    font-weight: 700;
-    color: {TEXT};
-    margin: 0 0 8px 0;
-}}
-.hero-sub {{
-    color: {MUTED};
-    font-size: 14px;
-    margin: 0;
-    max-width: 720px;
-}}
-
-.kpi-card {{
-    background-color: {PANEL};
-    border: 1px solid {BORDER};
-    border-radius: 14px;
-    padding: 18px 20px;
-    position: relative;
-    overflow: hidden;
-}}
-.kpi-card::before {{
-    content: "";
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 3px;
-}}
-.kpi-purple::before {{ background: {PURPLE}; }}
-.kpi-orange::before {{ background: {CORAL}; }}
-.kpi-blue::before {{ background: {SLATE}; }}
-.kpi-teal::before {{ background: {TEAL}; }}
-.kpi-icon {{
-    width: 36px; height: 36px;
-    border-radius: 9px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 17px;
-    margin-bottom: 12px;
-}}
-.kpi-purple .kpi-icon {{ background: rgba(124,92,252,0.15); }}
-.kpi-orange .kpi-icon {{ background: rgba(245,166,35,0.15); }}
-.kpi-blue .kpi-icon {{ background: rgba(59,130,246,0.15); }}
-.kpi-teal .kpi-icon {{ background: rgba(16,185,129,0.15); }}
-.kpi-label {{
-    color: {MUTED};
-    font-size: 11.5px;
-    text-transform: uppercase;
-    letter-spacing: 1.2px;
-    margin-bottom: 6px;
-    font-weight: 600;
-}}
-.kpi-value {{
-    color: {TEXT};
-    font-size: 27px;
-    font-weight: 700;
-    font-family: 'Space Grotesk', sans-serif;
-}}
-
-.section-label {{
-    color: {PURPLE};
-    font-size: 12px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    font-weight: 600;
-    margin: 8px 0 2px 0;
-}}
-.section-title {{
-    color: {TEXT};
-    font-size: 18px;
-    font-weight: 600;
-    margin: 0 0 14px 0;
-    font-family: 'Space Grotesk', sans-serif;
-}}
-
-.insight-box {{
-    background-color: {PANEL};
-    border: 1px solid {BORDER};
-    border-radius: 14px;
-    padding: 22px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-}}
-.insight-box::before {{
-    content: "";
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 3px;
-    background: {CORAL};
-}}
-.insight-value {{
-    font-size: 40px;
-    font-weight: 700;
-    color: {CORAL};
-    font-family: 'Space Grotesk', sans-serif;
-}}
-.insight-label {{
-    color: {MUTED};
-    font-size: 13px;
-    margin-top: 8px;
-}}
-
-.footer-note {{
-    color: {MUTED};
-    font-size: 12.5px;
-    border-top: 1px solid {BORDER};
-    padding-top: 16px;
-    margin-top: 8px;
-    line-height: 1.6;
-}}
-
-[data-testid="stMetricValue"] {{ color: {TEXT}; }}
-.stTabs [data-baseweb="tab-list"] {{ gap: 4px; }}
-.stTabs [data-baseweb="tab"] {{
-    background-color: {PANEL};
-    border: 1px solid {BORDER};
-    border-radius: 8px 8px 0 0;
-    color: {MUTED};
-    padding: 8px 18px;
-}}
-.stTabs [aria-selected="true"] {{
-    color: {PURPLE} !important;
-    border-bottom: 2px solid {PURPLE} !important;
-}}
-
-/* Multiselect tag pills — replace default red with palette-matched style */
-span[data-baseweb="tag"] {{
-    background-color: rgba(124,92,252,0.18) !important;
-    border: 1px solid {PURPLE} !important;
-    color: {TEXT} !important;
-    border-radius: 6px !important;
-}}
-span[data-baseweb="tag"] svg {{ fill: {TEXT} !important; }}
-[data-testid="stMultiSelect"] > div > div {{
-    background-color: {NAVY} !important;
-    border: 1px solid {BORDER} !important;
-    border-radius: 8px !important;
-}}
-[data-testid="stMultiSelect"] label p {{
-    color: {MUTED} !important;
-    font-size: 12.5px !important;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}}
-
-/* Filters popover button */
-[data-testid="stPopover"] button {{
-    background-color: {PANEL} !important;
-    border: 1px solid {BORDER} !important;
-    color: {TEXT} !important;
-    border-radius: 10px !important;
-    font-weight: 600 !important;
-}}
-[data-testid="stPopover"] button:hover {{
-    border-color: {PURPLE} !important;
-    color: {PURPLE} !important;
-}}
-.block-container {{
-    padding-bottom: 1rem !important;
-}}
-
-</style>
-""", unsafe_allow_html=True)
-
-PLOTLY_TEMPLATE = go.layout.Template(
-    layout=go.Layout(
-        paper_bgcolor=PANEL,
-        plot_bgcolor=PANEL,
-        font=dict(color=TEXT, family="Inter"),
-        title_font=dict(family="Space Grotesk", size=15, color=TEXT),
-        colorway=[PURPLE, TEAL, CORAL, SLATE, "#A78BFA", "#F2986E"],
-        xaxis=dict(gridcolor=BORDER, zerolinecolor=BORDER),
-        yaxis=dict(gridcolor=BORDER, zerolinecolor=BORDER),
-        margin=dict(t=50, l=10, r=10, b=10),
-    )
+st.set_page_config(
+    page_title="Credit Risk Portfolio Analysis",
+    layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
-# ---------------------------------------------------------------------------
-# DATA
-# ---------------------------------------------------------------------------
-@st.cache_data
-def load_data():
-    df = pd.read_csv('loans_export.csv')
-    df['issue_d'] = pd.to_datetime(df['issue_d'], errors='coerce')
-    bins = [0, 10, 20, 30, 100]
-    labels = ['0-10', '10-20', '20-30', '30+']
-    df['dti_bucket'] = pd.cut(df['dti'], bins=bins, labels=labels)
-    income_bins = [0, 30000, 60000, 100000, float('inf')]
-    income_labels = ['Low (<30K)', 'Mid (30-60K)', 'High (60-100K)', 'Very High (100K+)']
-    df['income_bucket'] = pd.cut(df['annual_inc'], bins=income_bins, labels=income_labels)
-    return df
+# Neutral, finance-oriented palette. Accent colours are used sparingly and are
+# not the only way information is communicated.
+INK = "#1F2937"
+MUTED = "#64748B"
+NAVY = "#24496B"
+BLUE = "#3F7198"
+PALE_BLUE = "#E8F0F6"
+BORDER = "#DCE3E9"
+GRID = "#E9EEF2"
+SURFACE = "#FFFFFF"
+PAGE = "#F5F7F9"
+AMBER = "#B7791F"
 
-df = load_data()
+st.markdown(
+    f"""
+    <style>
+    :root {{ color-scheme: light; }}
+    html, body, [data-testid="stAppViewContainer"] {{
+        background: {PAGE} !important;
+        color: {INK};
+    }}
+    [data-testid="stHeader"] {{ background: {PAGE}; }}
+    [data-testid="stSidebar"] {{ display: none !important; }}
+    [data-testid="stSidebarCollapsedControl"] {{ display: none !important; }}
+    #MainMenu, footer {{ visibility: hidden; }}
 
-# ---------------------------------------------------------------------------
-# TOP BAR — brand + filters (replaces default Streamlit Deploy button area)
-# ---------------------------------------------------------------------------
-top_left, top_right = st.columns([5, 1])
-with top_left:
-    st.markdown('<div class="topbar-brand">Ritesh\'s Analysis</div>', unsafe_allow_html=True)
-with top_right:
-    with st.popover("⚙️ Filters", use_container_width=True):
-        grade_filter = st.multiselect("Grade", sorted(df['grade'].unique()), default=sorted(df['grade'].unique()))
-        term_filter = st.multiselect("Term", df['term'].unique(), default=df['term'].unique())
-        purpose_filter = st.multiselect("Purpose", sorted(df['purpose'].unique()), default=sorted(df['purpose'].unique()))
+    .block-container {{
+        max-width: 1600px;
+        padding: 0.75rem 2rem 0.35rem 2rem;
+    }}
+    h1, h2, h3 {{ color: {INK}; letter-spacing: -0.02em; }}
+    h1 {{ font-size: 1.85rem; font-weight: 700; margin: 0.05rem 0 0.1rem 0; }}
+    h2 {{ font-size: 1.2rem; font-weight: 650; }}
+    p, li, label {{ line-height: 1.4; }}
+    [data-testid="stVerticalBlock"] {{ gap: 0.55rem; }}
 
-filtered = df[
-    df['grade'].isin(grade_filter) &
-    df['term'].isin(term_filter) &
-    df['purpose'].isin(purpose_filter)
-]
+    [data-testid="stMetric"] {{
+        background: {SURFACE};
+        border: 1px solid {BORDER};
+        border-radius: 9px;
+        padding: 0.68rem 0.9rem;
+        min-height: 88px;
+    }}
+    [data-testid="stMetricLabel"] {{ color: {MUTED}; font-size: 0.82rem; }}
+    [data-testid="stMetricValue"] {{ color: {INK}; font-size: 1.55rem; font-weight: 700; }}
 
-# ---------------------------------------------------------------------------
-# HERO
-# ---------------------------------------------------------------------------
-st.markdown(f"""
-<div class="hero">
-    <div class="hero-eyebrow">Credit Risk Analytics · Fintech Case Study</div>
-    <div class="hero-title">Why Data Analysis Wins: Capital One vs. Wonga</div>
-    <p class="hero-sub">1.37M real LendingClub loan records analyzed to reveal the risk signals that separated a
-    data-driven $50B+ bank from a lender that collapsed after £220M in bad loans.</p>
-</div>
-""", unsafe_allow_html=True)
+    div.stButton > button,
+    [data-testid="stPopover"] button {{
+        border-radius: 7px;
+        min-height: 2.45rem;
+        font-weight: 600;
+        border: 1px solid {BORDER};
+    }}
+    [data-testid="stPopover"] button {{
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
+        min-width: 112px !important;
+        min-height: 2.65rem !important;
+        padding: 0.55rem 1rem !important;
+        background: {SURFACE} !important;
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+        border: 1px solid {BLUE} !important;
+        border-radius: 7px !important;
+        font-size: 0.95rem !important;
+        font-weight: 650 !important;
+        opacity: 1 !important;
+        box-shadow: none !important;
+    }}
+    [data-testid="stPopover"] button:hover {{
+        background: {PALE_BLUE} !important;
+        border-color: {NAVY} !important;
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+    }}
+    [data-testid="stPopover"] button span,
+    [data-testid="stPopover"] button div {{
+        color: {NAVY} !important;
+        -webkit-text-fill-color: {NAVY} !important;
+        opacity: 1 !important;
+    }}
+    [data-testid="stPopoverBody"] {{
+        background: {SURFACE};
+        border: 1px solid {BORDER};
+        border-radius: 9px;
+    }}
+    [data-testid="stPopoverBody"] label {{ color: {INK} !important; font-weight: 600; }}
+    [data-testid="stPopoverBody"] [data-baseweb="select"] > div {{
+        background: {SURFACE} !important;
+        border-color: {BORDER} !important;
+        color: {INK} !important;
+        min-height: 2.35rem;
+    }}
+    [data-testid="stPopoverBody"] [data-baseweb="tag"] {{
+        background: {PALE_BLUE} !important;
+        border: 1px solid #C8D9E7 !important;
+        color: {NAVY} !important;
+        border-radius: 5px !important;
+    }}
+    [data-testid="stPopoverBody"] [data-baseweb="tag"] svg {{ fill: {NAVY} !important; }}
 
-# ---------------------------------------------------------------------------
-# KPI ROW
-# ---------------------------------------------------------------------------
-k1, k2, k3, k4 = st.columns(4)
-kpis = [
-    (k1, "purple", "📄", "Total Loans", f"{len(filtered):,}"),
-    (k2, "orange", "⚠️", "Default Rate", f"{filtered['is_default'].mean()*100:.2f}%"),
-    (k3, "blue", "💰", "Total Loan Volume", f"${filtered['loan_amnt'].sum()/1e9:.2f}bn"),
-    (k4, "teal", "📈", "Avg Interest Rate", f"{filtered['int_rate'].mean():.2f}%"),
-]
-for col, tone, icon, label, value in kpis:
-    col.markdown(f"""<div class="kpi-card kpi-{tone}">
-    <div class="kpi-icon">{icon}</div>
-    <div class="kpi-label">{label}</div>
-    <div class="kpi-value">{value}</div></div>""", unsafe_allow_html=True)
+    [data-baseweb="tab-list"] {{
+        gap: 0.35rem;
+        border-bottom: 1px solid {BORDER};
+    }}
+    [data-baseweb="tab"] {{
+        color: {MUTED};
+        font-size: 0.9rem;
+        font-weight: 600;
+        padding: 0.55rem 0.9rem;
+    }}
+    [aria-selected="true"][data-baseweb="tab"] {{ color: {NAVY} !important; }}
+    [data-testid="stPlotlyChart"] {{ margin-bottom: -0.9rem; }}
 
-st.markdown("<br>", unsafe_allow_html=True)
+    .page-kicker {{
+        color: {NAVY}; font-size: 0.7rem; font-weight: 700;
+        letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.12rem;
+    }}
+    .page-description {{
+        color: {MUTED}; font-size: 0.9rem; max-width: 900px;
+        margin: 0.05rem 0 0.5rem 0;
+    }}
+    .section-intro {{
+        color: {MUTED}; margin-top: -0.25rem; margin-bottom: 0.25rem;
+        font-size: 0.84rem;
+    }}
+    .small-note {{ color: {MUTED}; font-size: 0.76rem; }}
 
-# ---------------------------------------------------------------------------
-# TABS
-# ---------------------------------------------------------------------------
-tab1, tab2, tab3, tab4 = st.tabs(["Overview", "Risk Segmentation", "Affordability", "Geographic & Purpose"])
+    @media (max-width: 900px) {{
+        .block-container {{ padding: 0.75rem 1rem 0.4rem 1rem; }}
+        h1 {{ font-size: 1.55rem; }}
+        [data-testid="stMetricValue"] {{ font-size: 1.25rem; }}
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
-with tab1:
-    st.markdown('<div class="section-label">Executive Summary</div><div class="section-title">Portfolio Risk at a Glance</div>', unsafe_allow_html=True)
+
+# -----------------------------------------------------------------------------
+# Data loading and preparation
+# -----------------------------------------------------------------------------
+
+DATA_FILE = Path(__file__).resolve().parent / "loans_export.csv"
+REQUIRED_COLUMNS = {"is_default", "loan_amnt", "int_rate"}
+NUMERIC_COLUMNS = ["is_default", "loan_amnt", "int_rate", "dti", "annual_inc"]
+GRADE_ORDER = ["A", "B", "C", "D", "E", "F", "G"]
+
+
+@st.cache_data(show_spinner="Loading loan records...")
+def load_data(file_path: str, modified_time: float) -> pd.DataFrame:
+    """Load and prepare the CSV. modified_time keeps the cache current."""
+    del modified_time  # Included in the cache key so edits to the CSV refresh it.
+    data = pd.read_csv(file_path, low_memory=False)
+
+    for column in NUMERIC_COLUMNS:
+        if column in data.columns:
+            data[column] = pd.to_numeric(data[column], errors="coerce")
+
+    if "issue_d" in data.columns:
+        data["issue_d"] = pd.to_datetime(data["issue_d"], errors="coerce")
+
+    for column in ["grade", "term", "purpose", "addr_state"]:
+        if column in data.columns:
+            data[column] = data[column].astype("string").str.strip()
+            data[column] = data[column].replace({"": pd.NA, "nan": pd.NA, "None": pd.NA})
+
+    # A default indicator should be binary. Drop unrecognised values rather
+    # than silently treating them as paid or defaulted.
+    if "is_default" in data.columns:
+        data.loc[~data["is_default"].isin([0, 1]), "is_default"] = np.nan
+
+    # Derived categories are created only when the source fields are present.
+    if "dti" in data.columns:
+        data["dti_bucket"] = pd.cut(
+            data["dti"],
+            bins=[-np.inf, 10, 20, 30, np.inf],
+            labels=["10 or less", "10–20", "20–30", "Above 30"],
+            right=True,
+        )
+
+    if "annual_inc" in data.columns:
+        data["income_bucket"] = pd.cut(
+            data["annual_inc"],
+            bins=[-np.inf, 30000, 60000, 100000, np.inf],
+            labels=["$30k or less", "$30k–$60k", "$60k–$100k", "Above $100k"],
+            right=True,
+        )
+
+    return data
+
+
+def show_data_error(message: str) -> None:
+    st.error(message)
+    st.stop()
+
+
+if not DATA_FILE.exists():
+    show_data_error(
+        "The file `loans_export.csv` was not found. Place it in the same folder "
+        "as `dashboard.py`, then refresh the page."
+    )
+
+try:
+    df = load_data(str(DATA_FILE), DATA_FILE.stat().st_mtime)
+except Exception as exc:  # Give a useful message instead of a blank dashboard.
+    show_data_error(f"Could not read `loans_export.csv`: {exc}")
+
+missing_required = sorted(REQUIRED_COLUMNS.difference(df.columns))
+if missing_required:
+    show_data_error(
+        "The dataset is missing required column(s): "
+        + ", ".join(f"`{column}`" for column in missing_required)
+        + ". Check the CSV export before running the dashboard."
+    )
+
+if df.empty:
+    show_data_error("The CSV file is present, but it contains no loan records.")
+
+
+# -----------------------------------------------------------------------------
+# Formatting and chart helpers
+# -----------------------------------------------------------------------------
+
+
+def money_compact(value: float) -> str:
+    if pd.isna(value):
+        return "—"
+    absolute = abs(value)
+    if absolute >= 1_000_000_000:
+        return f"${value / 1_000_000_000:,.2f}B"
+    if absolute >= 1_000_000:
+        return f"${value / 1_000_000:,.1f}M"
+    if absolute >= 1_000:
+        return f"${value / 1_000:,.1f}K"
+    return f"${value:,.0f}"
+
+
+def percentage(value: float) -> str:
+    return "—" if pd.isna(value) else f"{value * 100:.2f}%"
+
+
+def ordered_values(series: pd.Series) -> list[str]:
+    values = [str(value) for value in series.dropna().unique()]
+    if values and all(value in GRADE_ORDER for value in values):
+        return [value for value in GRADE_ORDER if value in values]
+    return sorted(values)
+
+
+def style_chart(fig, height: int = 275):
+    fig.update_layout(
+        template="plotly_white",
+        height=height,
+        paper_bgcolor="rgba(255,255,255,0)",
+        plot_bgcolor=SURFACE,
+        font={"family": "Arial, sans-serif", "size": 12, "color": INK},
+        title={"font": {"size": 15, "color": INK}, "x": 0.02, "xanchor": "left"},
+        margin={"l": 18, "r": 18, "t": 58, "b": 28},
+        hoverlabel={"bgcolor": SURFACE, "font": {"color": INK}},
+    )
+    fig.update_xaxes(
+        showgrid=False,
+        linecolor=BORDER,
+        tickfont={"color": MUTED, "size": 11},
+        title_font={"color": MUTED, "size": 11},
+    )
+    fig.update_yaxes(
+        showgrid=True,
+        gridcolor=GRID,
+        zeroline=False,
+        tickfont={"color": MUTED, "size": 11},
+        title_font={"color": MUTED, "size": 11},
+    )
+    return fig
+
+
+def set_bar_baseline(fig, axis: str = "y"):
+    """Make bar charts start visibly at zero rather than floating above it."""
+    axis_method = getattr(fig, f"update_{axis}axes")
+    axis_method(
+        rangemode="tozero",
+        zeroline=True,
+        zerolinecolor=BLUE,
+        zerolinewidth=1.5,
+    )
+    return fig
+
+
+def display_chart(fig, key: str) -> None:
+    st.plotly_chart(
+        fig,
+        use_container_width=True,
+        config={"displayModeBar": False, "responsive": True},
+        key=key,
+    )
+
+
+def grouped_default_rate(data: pd.DataFrame, group_column: str) -> pd.DataFrame:
+    valid = data.dropna(subset=[group_column, "is_default"])
+    if valid.empty:
+        return pd.DataFrame(columns=[group_column, "default_rate", "loans"])
+    result = (
+        valid.groupby(group_column, observed=True)
+        .agg(default_rate=("is_default", "mean"), loans=("is_default", "size"))
+        .reset_index()
+    )
+    result["default_rate"] = result["default_rate"] * 100
+    return result
+
+
+def chart_or_message(data: pd.DataFrame, message: str) -> bool:
+    if data.empty:
+        st.info(message)
+        return False
+    return True
+
+
+
+# -----------------------------------------------------------------------------
+# Header, one-button filters and compact portfolio summary
+# -----------------------------------------------------------------------------
+
+grade_options = ordered_values(df["grade"]) if "grade" in df.columns else []
+term_options = sorted(df["term"].dropna().astype(str).unique().tolist()) if "term" in df.columns else []
+purpose_options = sorted(df["purpose"].dropna().astype(str).unique().tolist()) if "purpose" in df.columns else []
+
+# Initialise filter state once. The reset button restores these defaults.
+if "filter_grades" not in st.session_state:
+    st.session_state["filter_grades"] = grade_options
+if "filter_terms" not in st.session_state:
+    st.session_state["filter_terms"] = term_options
+if "filter_purposes" not in st.session_state:
+    st.session_state["filter_purposes"] = purpose_options
+
+
+def reset_filters() -> None:
+    st.session_state["filter_grades"] = grade_options
+    st.session_state["filter_terms"] = term_options
+    st.session_state["filter_purposes"] = purpose_options
+
+
+header_text, header_filter = st.columns([7.2, 1.25], gap="medium")
+with header_text:
+    st.markdown('<div class="page-kicker">Capital One vs. Wonga · Credit risk case study</div>', unsafe_allow_html=True)
+    st.title("Credit Risk Portfolio Analysis")
+    st.markdown(
+        "<div class='page-description'>How data analysis can shape lending decisions.</div>",
+        unsafe_allow_html=True,
+    )
+with header_filter:
+    st.markdown("<div style='height:1.15rem'></div>", unsafe_allow_html=True)
+    with st.popover("Filters", use_container_width=True):
+        st.caption("Select the loan records to include in the analysis.")
+        if grade_options:
+            st.multiselect(
+                "Credit grade",
+                options=grade_options,
+                key="filter_grades",
+                help="Choose one or more LendingClub credit grades.",
+            )
+        if term_options:
+            st.multiselect("Loan term", options=term_options, key="filter_terms")
+        if purpose_options:
+            st.multiselect("Loan purpose", options=purpose_options, key="filter_purposes")
+        st.button("Reset filters", on_click=reset_filters, use_container_width=True)
+
+selected_grades = st.session_state["filter_grades"]
+selected_terms = st.session_state["filter_terms"]
+selected_purposes = st.session_state["filter_purposes"]
+
+filtered = df.copy()
+if "grade" in filtered.columns:
+    filtered = filtered[filtered["grade"].isin(selected_grades)]
+if "term" in filtered.columns:
+    filtered = filtered[filtered["term"].isin(selected_terms)]
+if "purpose" in filtered.columns:
+    filtered = filtered[filtered["purpose"].isin(selected_purposes)]
+
+if filtered.empty:
+    st.warning("No records match the selected filters. Open Filters and broaden your selection.")
+    st.stop()
+
+valid_defaults = filtered["is_default"].dropna()
+default_rate = valid_defaults.mean() if not valid_defaults.empty else np.nan
+loan_amount_total = filtered["loan_amnt"].sum(min_count=1)
+average_interest = filtered["int_rate"].mean()
+
+m1, m2, m3, m4 = st.columns(4)
+with m1:
+    st.metric("Loans in view", f"{len(filtered):,}")
+with m2:
+    st.metric("Observed default rate", percentage(default_rate))
+with m3:
+    st.metric("Total loan amount", money_compact(loan_amount_total))
+with m4:
+    st.metric("Average interest rate", "—" if pd.isna(average_interest) else f"{average_interest:.2f}%")
+
+# -----------------------------------------------------------------------------
+# Analysis sections
+# -----------------------------------------------------------------------------
+
+tab_overview, tab_risk, tab_affordability, tab_geography = st.tabs(
+    ["Overview", "Risk segmentation", "Affordability", "Geography & purpose"]
+)
+
+with tab_overview:
+    st.markdown("### Portfolio overview")
+    st.markdown(
+        '<div class="section-intro">A high-level view of default patterns and loan activity over time.</div>',
+        unsafe_allow_html=True,
+    )
     c1, c2 = st.columns(2)
-    with c1:
-        grade_default = filtered.groupby('grade')['is_default'].mean().reset_index()
-        grade_default['is_default'] *= 100
-        fig = px.bar(grade_default, x='grade', y='is_default', title="Default Rate % by Credit Grade",
-                     labels={'is_default': 'Default Rate %'}, template=PLOTLY_TEMPLATE)
-        fig.update_traces(marker_color=PURPLE)
-        st.plotly_chart(fig, use_container_width=True)
-    with c2:
-        trend = filtered.groupby(filtered['issue_d'].dt.to_period('M')).size().reset_index(name='count')
-        trend['issue_d'] = trend['issue_d'].astype(str)
-        fig2 = px.line(trend, x='issue_d', y='count', title="Loan Origination Volume Over Time", template=PLOTLY_TEMPLATE)
-        fig2.update_traces(line_color=TEAL)
-        st.plotly_chart(fig2, use_container_width=True)
 
-with tab2:
-    st.markdown('<div class="section-label">The Capital One Model</div><div class="section-title">Pricing Risk Through Segmentation</div>', unsafe_allow_html=True)
+    with c1:
+        if "grade" not in filtered.columns:
+            st.info("The `grade` column is not available in this CSV.")
+        else:
+            grade_data = grouped_default_rate(filtered, "grade")
+            if chart_or_message(grade_data, "There are no graded loans in the current selection."):
+                grade_data["grade"] = pd.Categorical(
+                    grade_data["grade"], categories=GRADE_ORDER, ordered=True
+                ) if set(grade_data["grade"].astype(str)).issubset(set(GRADE_ORDER)) else grade_data["grade"]
+                grade_data = grade_data.sort_values("grade")
+                fig = px.bar(
+                    grade_data,
+                    x="grade",
+                    y="default_rate",
+                    title="Observed default rate by credit grade",
+                    labels={"grade": "Credit grade", "default_rate": "Default rate (%)"},
+                    hover_data={"loans": True, "default_rate": ":.2f"},
+                    color_discrete_sequence=[NAVY],
+                )
+                fig.update_traces(marker_line_width=0)
+                fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
+                set_bar_baseline(fig, "y")
+                display_chart(style_chart(fig), "overview_grade_default")
+
+    with c2:
+        if "issue_d" not in filtered.columns:
+            st.info("The `issue_d` column is not available, so a monthly trend cannot be shown.")
+        else:
+            trend_source = filtered.dropna(subset=["issue_d"])
+            if trend_source.empty:
+                st.info("No valid issue dates are available in the current selection.")
+            else:
+                trend = (
+                    trend_source.assign(month=trend_source["issue_d"].dt.to_period("M").dt.to_timestamp())
+                    .groupby("month")
+                    .size()
+                    .reset_index(name="loan_count")
+                )
+                fig = px.line(
+                    trend,
+                    x="month",
+                    y="loan_count",
+                    title="Loan originations over time",
+                    labels={"month": "Issue month", "loan_count": "Number of loans"},
+                    color_discrete_sequence=[BLUE],
+                )
+                fig.update_traces(line={"width": 2.5}, mode="lines+markers", marker={"size": 5})
+                display_chart(style_chart(fig), "overview_origination_trend")
+
+
+with tab_risk:
+    st.markdown("### Risk segmentation")
+    st.markdown(
+        '<div class="section-intro">Compare observed default rates across credit grades and debt-to-income bands.</div>',
+        unsafe_allow_html=True,
+    )
     c1, c2 = st.columns(2)
-    with c1:
-        matrix = filtered.groupby(['grade', 'dti_bucket'], observed=True)['is_default'].mean().reset_index()
-        matrix['is_default'] *= 100
-        pivot = matrix.pivot(index='grade', columns='dti_bucket', values='is_default')
-        fig3 = px.imshow(pivot, text_auto='.1f', title="Default Rate % — Grade × DTI Bucket",
-                          color_continuous_scale=[PANEL, PURPLE, CORAL], template=PLOTLY_TEMPLATE)
-        st.plotly_chart(fig3, use_container_width=True)
-    with c2:
-        rate_by_grade = filtered.groupby('grade')['int_rate'].mean().reset_index()
-        fig4 = px.bar(rate_by_grade, x='grade', y='int_rate', title="Avg Interest Rate by Grade (Risk-Based Pricing)", template=PLOTLY_TEMPLATE)
-        fig4.update_traces(marker_color=TEAL)
-        st.plotly_chart(fig4, use_container_width=True)
 
-with tab3:
-    st.markdown('<div class="section-label">The Wonga Failure Point</div><div class="section-title">Where Weak Affordability Checks Break Down</div>', unsafe_allow_html=True)
-    c1, c2, c3 = st.columns([1, 1, 0.8])
     with c1:
-        dti_default = filtered.groupby('dti_bucket', observed=True)['is_default'].mean().reset_index()
-        dti_default['is_default'] *= 100
-        fig5 = px.bar(dti_default, x='dti_bucket', y='is_default', title="Default Rate % by DTI Bucket", template=PLOTLY_TEMPLATE)
-        fig5.update_traces(marker_color=CORAL)
-        st.plotly_chart(fig5, use_container_width=True)
-    with c2:
-        inc_default = filtered.groupby('income_bucket', observed=True)['is_default'].mean().reset_index()
-        inc_default['is_default'] *= 100
-        fig6 = px.bar(inc_default, x='income_bucket', y='is_default', title="Default Rate % by Income Bucket", template=PLOTLY_TEMPLATE)
-        fig6.update_traces(marker_color=PURPLE)
-        st.plotly_chart(fig6, use_container_width=True)
-    with c3:
-        high_risk = filtered[filtered['dti'] >= 30]
-        rate = high_risk['is_default'].mean() * 100 if len(high_risk) > 0 else 0
-        st.markdown(f"""<div class="insight-box"><div class="insight-value">{rate:.1f}%</div>
-        <div class="insight-label">Default rate on loans with DTI ≥ 30 — the exact<br>affordability signal weak risk checks miss</div></div>""", unsafe_allow_html=True)
+        if not {"grade", "dti_bucket"}.issubset(filtered.columns):
+            st.info("Both `grade` and `dti` are needed for the grade-by-DTI comparison.")
+        else:
+            raw = filtered.dropna(subset=["grade", "dti_bucket", "is_default"])
+            if raw.empty:
+                st.info("There are no complete grade, DTI and default records in this selection.")
+            else:
+                matrix = (
+                    raw.groupby(["grade", "dti_bucket"], observed=True)["is_default"]
+                    .mean()
+                    .mul(100)
+                    .reset_index(name="default_rate")
+                )
+                pivot = matrix.pivot(index="grade", columns="dti_bucket", values="default_rate")
+                pivot = pivot.reindex(index=[g for g in GRADE_ORDER if g in pivot.index])
+                pivot = pivot.reindex(columns=["10 or less", "10–20", "20–30", "Above 30"])
+                fig = px.imshow(
+                    pivot,
+                    text_auto=".1f",
+                    aspect="auto",
+                    title="Default rate by grade and DTI band",
+                    labels={"x": "Debt-to-income band", "y": "Credit grade", "color": "Default rate (%)"},
+                    color_continuous_scale=["#F2F6F9", "#A9C2D5", NAVY],
+                )
+                fig.update_layout(coloraxis_colorbar={"ticksuffix": "%"})
+                display_chart(style_chart(fig, 285), "risk_grade_dti_heatmap")
 
-with tab4:
-    st.markdown('<div class="section-label">Concentration Risk</div><div class="section-title">Geographic & Purpose Breakdown</div>', unsafe_allow_html=True)
+    with c2:
+        if "grade" not in filtered.columns:
+            st.info("The `grade` column is not available in this CSV.")
+        else:
+            rate_data = filtered.dropna(subset=["grade", "int_rate"])
+            if rate_data.empty:
+                st.info("No grade and interest-rate records are available in this selection.")
+            else:
+                rate_by_grade = (
+                    rate_data.groupby("grade", observed=True)["int_rate"]
+                    .mean()
+                    .reset_index(name="average_interest_rate")
+                )
+                if set(rate_by_grade["grade"].astype(str)).issubset(set(GRADE_ORDER)):
+                    rate_by_grade["grade"] = pd.Categorical(
+                        rate_by_grade["grade"], categories=GRADE_ORDER, ordered=True
+                    )
+                    rate_by_grade = rate_by_grade.sort_values("grade")
+                fig = px.bar(
+                    rate_by_grade,
+                    x="grade",
+                    y="average_interest_rate",
+                    title="Average interest rate by credit grade",
+                    labels={"grade": "Credit grade", "average_interest_rate": "Average interest rate (%)"},
+                    color_discrete_sequence=[BLUE],
+                )
+                fig.update_traces(marker_line_width=0)
+                fig.update_yaxes(title="Average interest rate (%)", ticksuffix="%")
+                set_bar_baseline(fig, "y")
+                display_chart(style_chart(fig), "risk_interest_by_grade")
+
+    st.caption(
+        "The heatmap shows group averages. Small groups can be less stable, so read the figures together with their loan counts."
+    )
+
+with tab_affordability:
+    st.markdown("### Affordability indicators")
+    st.markdown(
+        '<div class="section-intro">Review how observed defaults vary across debt-to-income and annual-income groups.</div>',
+        unsafe_allow_html=True,
+    )
     c1, c2 = st.columns(2)
-    with c1:
-        state_default = filtered.groupby('addr_state')['is_default'].mean().reset_index()
-        state_default['is_default'] *= 100
-        state_default = state_default.sort_values('is_default', ascending=False)
-        fig7 = px.bar(state_default, x='addr_state', y='is_default', title="Default Rate % by State", template=PLOTLY_TEMPLATE)
-        fig7.update_traces(marker_color=PURPLE)
-        st.plotly_chart(fig7, use_container_width=True)
-    with c2:
-        purpose_default = filtered.groupby('purpose')['is_default'].mean().reset_index()
-        purpose_default['is_default'] *= 100
-        purpose_default = purpose_default.sort_values('is_default', ascending=False)
-        fig8 = px.bar(purpose_default, x='purpose', y='is_default', title="Default Rate % by Loan Purpose", template=PLOTLY_TEMPLATE)
-        fig8.update_traces(marker_color=TEAL)
-        st.plotly_chart(fig8, use_container_width=True)
 
-# ---------------------------------------------------------------------------
-# FOOTER
-# ---------------------------------------------------------------------------
-st.markdown(f"""
-<div class="footer-note" style="margin-top:0px; padding-top:10px;">
-Capital One (founded 1994) priced credit risk per borrower using data and grew into a top-10 US bank.
-Wonga automated loan approvals without rigorous affordability analysis, wrote off £220M in loans (2014),
-and collapsed into administration in 2018. This dashboard replicates that exact risk-decision point on
-1.37M real lending records — built with Python, MySQL, and Streamlit.
-</div>
-""", unsafe_allow_html=True)
+    with c1:
+        if "dti_bucket" not in filtered.columns:
+            st.info("The `dti` column is not available in this CSV.")
+        else:
+            dti_data = grouped_default_rate(filtered.dropna(subset=["dti_bucket"]), "dti_bucket")
+            if chart_or_message(dti_data, "No DTI values are available in the current selection."):
+                dti_order = ["10 or less", "10–20", "20–30", "Above 30"]
+                dti_data["dti_bucket"] = pd.Categorical(
+                    dti_data["dti_bucket"], categories=dti_order, ordered=True
+                )
+                dti_data = dti_data.sort_values("dti_bucket")
+                fig = px.bar(
+                    dti_data,
+                    x="dti_bucket",
+                    y="default_rate",
+                    title="Observed default rate by DTI band",
+                    labels={"dti_bucket": "Debt-to-income ratio", "default_rate": "Default rate (%)"},
+                    hover_data={"loans": True, "default_rate": ":.2f"},
+                    color_discrete_sequence=[BLUE],
+                )
+                fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
+                set_bar_baseline(fig, "y")
+                display_chart(style_chart(fig), "affordability_dti")
+
+    with c2:
+        if "income_bucket" not in filtered.columns:
+            st.info("The `annual_inc` column is not available in this CSV.")
+        else:
+            income_data = grouped_default_rate(
+                filtered.dropna(subset=["income_bucket"]), "income_bucket"
+            )
+            if chart_or_message(income_data, "No annual-income values are available in the current selection."):
+                income_order = ["$30k or less", "$30k–$60k", "$60k–$100k", "Above $100k"]
+                income_data["income_bucket"] = pd.Categorical(
+                    income_data["income_bucket"], categories=income_order, ordered=True
+                )
+                income_data = income_data.sort_values("income_bucket")
+                fig = px.bar(
+                    income_data,
+                    x="income_bucket",
+                    y="default_rate",
+                    title="Observed default rate by annual income",
+                    labels={"income_bucket": "Annual income", "default_rate": "Default rate (%)"},
+                    hover_data={"loans": True, "default_rate": ":.2f"},
+                    color_discrete_sequence=[NAVY],
+                )
+                fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
+                set_bar_baseline(fig, "y")
+                display_chart(style_chart(fig), "affordability_income")
+
+    if "dti" in filtered.columns:
+        high_dti = filtered.loc[filtered["dti"] > 30, "is_default"].dropna()
+        high_dti_rate = high_dti.mean() if not high_dti.empty else np.nan
+        metric_col, text_col = st.columns([1, 3])
+        with metric_col:
+            st.metric("Default rate · DTI above 30", percentage(high_dti_rate))
+        with text_col:
+            st.markdown(
+                "<div class='small-note' style='padding-top:0.65rem;'>"
+                "This is a descriptive rate for the selected records with DTI above 30. "
+                "It should not be interpreted as proof that DTI alone caused the defaults.</div>",
+                unsafe_allow_html=True,
+            )
+
+with tab_geography:
+    st.markdown("### Geography and loan purpose")
+    st.markdown(
+        '<div class="section-intro">Compare observed default rates across borrower locations and stated loan purposes.</div>',
+        unsafe_allow_html=True,
+    )
+    c1, c2 = st.columns(2)
+    min_group_size = 50
+
+    with c1:
+        if "addr_state" not in filtered.columns:
+            st.info("The `addr_state` column is not available in this CSV.")
+        else:
+            state_data = grouped_default_rate(filtered, "addr_state")
+            state_data = state_data[state_data["loans"] >= min_group_size]
+            if chart_or_message(
+                state_data,
+                f"No states have at least {min_group_size} loans in the current selection.",
+            ):
+                state_data = state_data.nlargest(10, "default_rate").sort_values("default_rate")
+                fig = px.bar(
+                    state_data,
+                    x="default_rate",
+                    y="addr_state",
+                    orientation="h",
+                    title="States with the highest observed default rates",
+                    labels={"addr_state": "State", "default_rate": "Default rate (%)"},
+                    hover_data={"loans": True, "default_rate": ":.2f"},
+                    color_discrete_sequence=[BLUE],
+                )
+                fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
+                fig.update_yaxes(title="")
+                set_bar_baseline(fig, "x")
+                display_chart(style_chart(fig, 285), "geography_state_default")
+
+    with c2:
+        if "purpose" not in filtered.columns:
+            st.info("The `purpose` column is not available in this CSV.")
+        else:
+            purpose_data = grouped_default_rate(filtered, "purpose")
+            purpose_data = purpose_data[purpose_data["loans"] >= min_group_size]
+            if chart_or_message(
+                purpose_data,
+                f"No loan purposes have at least {min_group_size} loans in the current selection.",
+            ):
+                purpose_data = purpose_data.nlargest(10, "default_rate").sort_values("default_rate")
+                fig = px.bar(
+                    purpose_data,
+                    x="default_rate",
+                    y="purpose",
+                    orientation="h",
+                    title="Observed default rate by loan purpose",
+                    labels={"purpose": "Loan purpose", "default_rate": "Default rate (%)"},
+                    hover_data={"loans": True, "default_rate": ":.2f"},
+                    color_discrete_sequence=[NAVY],
+                )
+                fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
+                fig.update_yaxes(title="")
+                set_bar_baseline(fig, "x")
+                display_chart(style_chart(fig, 285), "geography_purpose_default")
+
+    st.caption(
+        f"Only groups with at least {min_group_size} loans are shown, to reduce the influence of very small samples."
+    )
+
+
+# A short note remains visible without adding another full-width section below the charts.
+st.caption("Rates are descriptive averages of the selected LendingClub records; they do not establish causation or represent Capital One or Wonga portfolio results.")
