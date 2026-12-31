@@ -262,8 +262,15 @@ st.markdown(
         line-height: 1.25;
     }}
     .page-description {{
-        color: {MUTED}; font-size: 0.94rem; line-height: 1.35;
-        max-width: 900px; margin: 0.08rem 0 0.22rem 0;
+        display: block !important;
+        position: relative;
+        z-index: 1;
+        color: {MUTED}; font-size: 0.94rem; line-height: 1.4;
+        max-width: 900px;
+        min-height: 1.35rem;
+        margin: 0.08rem 0 0.95rem 0 !important;
+        padding-bottom: 0.1rem;
+        overflow: visible !important;
     }}
     .section-intro {{
         color: {MUTED}; margin-top: -0.22rem; margin-bottom: 0.3rem;
@@ -713,105 +720,3 @@ with tab_affordability:
     with c2:
         if "income_bucket" not in filtered.columns:
             st.info("The `annual_inc` column is not available in this CSV.")
-        else:
-            income_data = grouped_default_rate(
-                filtered.dropna(subset=["income_bucket"]), "income_bucket"
-            )
-            if chart_or_message(income_data, "No annual-income values are available in the current selection."):
-                income_order = ["$30k or less", "$30k–$60k", "$60k–$100k", "Above $100k"]
-                income_data["income_bucket"] = pd.Categorical(
-                    income_data["income_bucket"], categories=income_order, ordered=True
-                )
-                income_data = income_data.sort_values("income_bucket")
-                fig = px.bar(
-                    income_data,
-                    x="income_bucket",
-                    y="default_rate",
-                    title="Observed default rate by annual income",
-                    labels={"income_bucket": "Annual income", "default_rate": "Default rate (%)"},
-                    hover_data={"loans": True, "default_rate": ":.2f"},
-                    color_discrete_sequence=[NAVY],
-                )
-                fig.update_yaxes(title="Default rate (%)", ticksuffix="%")
-                set_bar_baseline(fig, "y")
-                display_chart(style_chart(fig, 285), "affordability_income")
-
-    if "dti" in filtered.columns:
-        high_dti = filtered.loc[filtered["dti"] > 30, "is_default"].dropna()
-        high_dti_rate = high_dti.mean() if not high_dti.empty else np.nan
-        metric_col, text_col = st.columns([1, 3])
-        with metric_col:
-            st.metric("Default rate · DTI above 30", percentage(high_dti_rate))
-        with text_col:
-            st.markdown(
-                "<div class='small-note' style='padding-top:0.65rem;'>"
-                "This is a descriptive rate for the selected records with DTI above 30. "
-                "It should not be interpreted as proof that DTI alone caused the defaults.</div>",
-                unsafe_allow_html=True,
-            )
-
-with tab_geography:
-    st.markdown("### Geography and loan purpose")
-    st.markdown(
-        '<div class="section-intro">Compare observed default rates across borrower locations and stated loan purposes.</div>',
-        unsafe_allow_html=True,
-    )
-    c1, c2 = st.columns(2)
-    min_group_size = 50
-
-    with c1:
-        if "addr_state" not in filtered.columns:
-            st.info("The `addr_state` column is not available in this CSV.")
-        else:
-            state_data = grouped_default_rate(filtered, "addr_state")
-            state_data = state_data[state_data["loans"] >= min_group_size]
-            if chart_or_message(
-                state_data,
-                f"No states have at least {min_group_size} loans in the current selection.",
-            ):
-                state_data = state_data.nlargest(10, "default_rate").sort_values("default_rate")
-                fig = px.bar(
-                    state_data,
-                    x="default_rate",
-                    y="addr_state",
-                    orientation="h",
-                    title="States with the highest observed default rates",
-                    labels={"addr_state": "State", "default_rate": "Default rate (%)"},
-                    hover_data={"loans": True, "default_rate": ":.2f"},
-                    color_discrete_sequence=[BLUE],
-                )
-                fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
-                fig.update_yaxes(title="")
-                set_bar_baseline(fig, "x")
-                display_chart(style_chart(fig, 355), "geography_state_default")
-
-    with c2:
-        if "purpose" not in filtered.columns:
-            st.info("The `purpose` column is not available in this CSV.")
-        else:
-            purpose_data = grouped_default_rate(filtered, "purpose")
-            purpose_data = purpose_data[purpose_data["loans"] >= min_group_size]
-            if chart_or_message(
-                purpose_data,
-                f"No loan purposes have at least {min_group_size} loans in the current selection.",
-            ):
-                purpose_data = purpose_data.nlargest(10, "default_rate").sort_values("default_rate")
-                fig = px.bar(
-                    purpose_data,
-                    x="default_rate",
-                    y="purpose",
-                    orientation="h",
-                    title="Observed default rate by loan purpose",
-                    labels={"purpose": "Loan purpose", "default_rate": "Default rate (%)"},
-                    hover_data={"loans": True, "default_rate": ":.2f"},
-                    color_discrete_sequence=[NAVY],
-                )
-                fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
-                fig.update_yaxes(title="")
-                set_bar_baseline(fig, "x")
-                display_chart(style_chart(fig, 355), "geography_purpose_default")
-
-    st.caption(
-        f"Only groups with at least {min_group_size} loans are shown, to reduce the influence of very small samples."
-    )
-
