@@ -760,16 +760,16 @@ with tab_affordability:
 with tab_geography:
     st.markdown("### Geography and loan purpose")
     st.markdown(
-        '<div class="section-intro">Compare observed default rates across borrower locations and stated loan purposes.</div>',
+        '<div class="section-intro">Observed default rates by borrower state and loan purpose.</div>',
         unsafe_allow_html=True,
     )
     c1, c2 = st.columns(2, gap="large")
     min_group_size = 50
 
-    # Keep each geography chart independent. If one field or chart has a data
-    # issue, the other chart and the section heading remain visible.
+    # Keep the two comparisons balanced. Short chart headers and a slightly
+    # shorter plot area prevent titles, category labels and bars from crowding.
     with c1:
-        st.markdown("**State-level default rates**")
+        st.markdown("**Default rate by state · Top 10**")
         if "addr_state" not in filtered.columns:
             st.info("The `addr_state` column is not available in this CSV.")
         else:
@@ -789,20 +789,26 @@ with tab_geography:
                         x="default_rate",
                         y="addr_state",
                         orientation="h",
-                        title="10 states with the highest observed default rates",
                         labels={"addr_state": "State", "default_rate": "Default rate (%)"},
                         hover_data={"loans": True, "default_rate": ":.2f"},
                         color_discrete_sequence=[BLUE],
                     )
-                    fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
-                    fig.update_yaxes(title="", automargin=True)
+                    fig.update_xaxes(title="Default rate (%)", ticksuffix="%", automargin=True)
+                    fig.update_yaxes(
+                        title="",
+                        automargin=True,
+                        tickfont={"size": 10},
+                        categoryorder="total ascending",
+                    )
                     set_bar_baseline(fig, "x")
-                    display_chart(style_chart(fig, 355), "geography_state_default")
+                    fig = style_chart(fig, 310)
+                    fig.update_layout(margin={"l": 48, "r": 18, "t": 18, "b": 48})
+                    display_chart(fig, "geography_state_default")
             except Exception as exc:
-                st.error("The state chart could not be rendered. Check the Streamlit app logs for details.")
+                st.error(f"The state chart could not be rendered: {exc}")
 
     with c2:
-        st.markdown("**Loan-purpose default rates**")
+        st.markdown("**Default rate by loan purpose**")
         if "purpose" not in filtered.columns:
             st.info("The `purpose` column is not available in this CSV.")
         else:
@@ -817,22 +823,32 @@ with tab_geography:
                     )
                 else:
                     purpose_data = purpose_data.nlargest(10, "default_rate").sort_values("default_rate")
+                    # Improve readability without changing the underlying categories.
+                    purpose_data["purpose_label"] = (
+                        purpose_data["purpose"].astype(str).str.replace("_", " ", regex=False).str.title()
+                    )
                     fig = px.bar(
                         purpose_data,
                         x="default_rate",
-                        y="purpose",
+                        y="purpose_label",
                         orientation="h",
-                        title="Observed default rate by loan purpose",
-                        labels={"purpose": "Loan purpose", "default_rate": "Default rate (%)"},
-                        hover_data={"loans": True, "default_rate": ":.2f"},
+                        labels={"purpose_label": "Loan purpose", "default_rate": "Default rate (%)"},
+                        hover_data={"purpose": True, "loans": True, "default_rate": ":.2f"},
                         color_discrete_sequence=[NAVY],
                     )
-                    fig.update_xaxes(title="Default rate (%)", ticksuffix="%")
-                    fig.update_yaxes(title="", automargin=True)
+                    fig.update_xaxes(title="Default rate (%)", ticksuffix="%", automargin=True)
+                    fig.update_yaxes(
+                        title="",
+                        automargin=True,
+                        tickfont={"size": 10},
+                        categoryorder="total ascending",
+                    )
                     set_bar_baseline(fig, "x")
-                    display_chart(style_chart(fig, 355), "geography_purpose_default")
+                    fig = style_chart(fig, 310)
+                    fig.update_layout(margin={"l": 145, "r": 18, "t": 18, "b": 48})
+                    display_chart(fig, "geography_purpose_default")
             except Exception as exc:
-                st.error("The loan-purpose chart could not be rendered. Check the Streamlit app logs for details.")
+                st.error(f"The loan-purpose chart could not be rendered: {exc}")
 
     st.caption(
         f"Only groups with at least {min_group_size} loans are shown, to reduce the influence of very small samples."
